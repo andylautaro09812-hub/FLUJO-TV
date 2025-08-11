@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mini App TV - Películas, Canales y Series</title>
+  <style>
+    :root{--accent:#0b84ff;--bg:#0f1723;--card:#0b1220;--muted:#9aa4b2}
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, Arial;color:#e6eef6;background:linear-gradient(180deg,#071029 0%,#08111b 100%);margin:0;padding:16px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    h1{font-size:18px;margin:0}
+    nav button{margin-left:8px;padding:8px 12px;border-radius:8px;border:0;background:var(--card);color:inherit;cursor:pointer}
+    .container{display:grid;grid-template-columns:1fr 360px;gap:16px}
+    .card{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,.6)}
+    .list{margin-top:8px}
+    label{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+    input[type=text], input[type=password], input[type=url], select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.06);background:transparent;color:inherit}
+    button.primary{background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;border:0;cursor:pointer;margin-top:8px}
+    .channel-item{padding:8px;border-radius:8px;background:rgba(255,255,255,.02);display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+    .small{font-size:13px;color:var(--muted)}
+    .country-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .tab{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.02);cursor:pointer}
+    .tab.active{background:var(--accent);color:#03233f}
+    .subtabs{display:flex;gap:6px;margin-top:8px}
+    .hidden{display:none}
+    footer{margin-top:12px;font-size:12px;color:var(--muted)}
+    /* responsive */
+    @media(max-width:900px){.container{grid-template-columns:1fr} .card{margin-bottom:12px}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mini App TV — Películas • Canales en vivo • Series</h1>
+    <nav>
+      <button id="btn-logout" class="hidden">Cerrar sesión</button>
+      <button id="btn-login">Iniciar sesión</button>
+    </nav>
+  </header>
+
+  <div class="container">
+    <main>
+      <section class="card" id="peliculas-section">
+        <h2>Películas</h2>
+        <p class="small">Agrega títulos de películas y su URL de reproducción (archivo, stream HLS, etc.).</p>
+        <label>Título</label>
+        <input type="text" id="movie-title" placeholder="Título de la película">
+        <label>URL de reproducción</label>
+        <input type="url" id="movie-url" placeholder="https://...">
+        <button class="primary" id="add-movie">Añadir película</button>
+        <div id="movies-list" class="list"></div>
+      </section>
+
+      <section class="card" id="canales-section" style="margin-top:12px">
+        <h2>Canales en vivo</h2>
+        <p class="small">Selecciona un país y la sección (Noticias / Deporte). Añade título y URL.</p>
+
+        <div class="country-tabs" id="country-tabs"></div>
+        <div class="subtabs">
+          <button class="tab active" data-sub="Noticias">Noticias</button>
+          <button class="tab" data-sub="Deporte">Deporte</button>
+        </div>
+
+        <div style="margin-top:8px">
+          <label>Título del canal</label>
+          <input type="text" id="channel-title" placeholder="Ej: Teledoce">
+          <label>URL (stream o página)</label>
+          <input type="url" id="channel-url" placeholder="https://...">
+          <button class="primary" id="add-channel">Añadir canal</button>
+        </div>
+
+        <div id="channels-list" class="list"></div>
+      </section>
+
+      <section class="card" id="series-section" style="margin-top:12px">
+        <h2>Series</h2>
+        <p class="small">Agrega series (temporada/episodio o enlace a página).</p>
+        <label>Título</label>
+        <input type="text" id="serie-title" placeholder="Título de la serie">
+        <label>URL</label>
+        <input type="url" id="serie-url" placeholder="https://...">
+        <button class="primary" id="add-serie">Añadir serie</button>
+        <div id="series-list" class="list"></div>
+      </section>
+    </main>
+
+    <aside>
+      <div class="card" id="account-card">
+        <h3>Acceso</h3>
+        <div id="login-form">
+          <label>Usuario</label>
+          <input type="text" id="login-user" placeholder="usuario">
+          <label>Contraseña</label>
+          <input type="password" id="login-pass" placeholder="contraseña">
+          <button class="primary" id="login-btn">Entrar</button>
+        </div>
+
+        <div id="logged-as" class="hidden">
+          <p class="small">Sesión iniciada como <strong id="current-user"></strong></p>
+          <button id="manage-accounts">Ver cuentas generadas</button>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,.03)">
+        <h4>Notas</h4>
+        <p class="small">Los datos se guardan en tu navegador (localStorage). Puedes exportarlos o copiarlos desde la consola.</p>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4>Países</h4>
+        <div class="small">Haz click para cambiar de país:</div>
+        <div id="countries-list" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4>Exportar / Importar</h4>
+        <button id="export-btn">Exportar JSON</button>
+        <input type="file" id="import-file" accept="application/json" style="margin-top:8px">
+      </div>
+    </aside>
+  </div>
+
+  <footer class="small">Creado por FlujoTV — Mini demo. Copiar/pegar en un archivo <code>index.html</code></footer>
+
+  <script>
+    // --- Datos iniciales y configuración ---
+    const COUNTRIES = ['Uruguay','Chile','México','Colombia','El Salvador','Ecuador','Argentina','Perú'];
+    const DEFAULT_DATA = {
+      movies: [],
+      series: [],
+      channels: {}, // channels[country][section] = array
+      users: []
+    };
+
+    // --- Helpers para storage ---
+    function loadState(){
+      const raw = localStorage.getItem('flujo_state');
+      if(!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+      try{ return JSON.parse(raw);}catch(e){return JSON.parse(JSON.stringify(DEFAULT_DATA));}
+    }
+    function saveState(state){ localStorage.setItem('flujo_state', JSON.stringify(state)); }
+
+    // --- UI elementos ---
+    const countryTabs = document.getElementById('country-tabs');
+    const countriesList = document.getElementById('countries-list');
+    const channelsList = document.getElementById('channels-list');
+    const moviesList = document.getElementById('movies-list');
+    const seriesList = document.getElementById('series-list');
+    const subtabButtons = document.querySelectorAll('.subtabs .tab');
+
+    // --- Aplicación state ---
+    let state = loadState();
+    // asegurar estructura de channels
+    COUNTRIES.forEach(c=>{ if(!state.channels[c]) state.channels[c]={Noticias:[],Deporte:[]}; });
+
+    // --- Crear cuentas iniciales (GENERADAS) si no existen ---
+    function generatePassword(len=10){
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!$?';
+      let s=''; for(let i=0;i<len;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+      return s;
+    }
+
+    if(!state.users || state.users.length===0){
+      state.users = [
+        {user:'cliente1', pass: generatePassword(10), role:'cliente'},
+        {user:'cliente2', pass: generatePassword(10), role:'cliente'},
+        {user:'distribuidor', pass: generatePassword(12), role:'distribuidor'},
+        {user:'admin', pass: generatePassword(12), role:'admin'}
+      ];
+      saveState(state);
+    }
+
+    // --- Render country tabs ---
+    let activeCountry = COUNTRIES[0];
+    let activeSub = 'Noticias';
+
+    function renderCountryTabs(){
+      countryTabs.innerHTML='';
+      COUNTRIES.forEach(c=>{
+        const b=document.createElement('button'); b.textContent=c; b.className='tab'+(c===activeCountry?' active':'');
+        b.addEventListener('click',()=>{ activeCountry=c; renderAll(); });
+        countryTabs.appendChild(b);
+      });
+      // country list aside
+      countriesList.innerHTML = COUNTRIES.map(c=>`<div class="small" style="margin-bottom:6px"><strong>${c}</strong></div>`).join('');
+    }
+
+    // --- Render channels for active country/sub ---
+    function renderChannels(){
+      const arr = state.channels[activeCountry] && state.channels[activeCountry][activeSub] ? state.channels[activeCountry][activeSub] : [];
+      channelsList.innerHTML='';
+      if(arr.length===0) channelsList.innerHTML='<div class="small">No hay canales. Usa el formulario para agregar uno.</div>';
+      arr.forEach((ch, idx)=>{
+        const wr = document.createElement('div'); wr.className='channel-item';
+        wr.innerHTML = `<div><strong>${escapeHtml(ch.title)}</strong><div class="small">${escapeHtml(ch.url)}</div></div>
+          <div style="display:flex;gap:6px"><button data-idx="${idx}" class="edit">Editar</button><button data-idx="${idx}" class="del">Borrar</button></div>`;
+        channelsList.appendChild(wr);
+      });
+      // attach listeners
+      channelsList.querySelectorAll('button.edit').forEach(b=> b.addEventListener('click', e=>{
+        const i=+b.dataset.idx; const ch = state.channels[activeCountry][activeSub][i];
+        document.getElementById('channel-title').value = ch.title; document.getElementById('channel-url').value = ch.url;
+      }));
+      channelsList.querySelectorAll('button.del').forEach(b=> b.addEventListener('click', e=>{
+        const i=+b.dataset.idx; state.channels[activeCountry][activeSub].splice(i,1); saveState(state); renderAll();
+      }));
+    }
+
+    // --- Movies and Series render ---
+    function renderMovies(){
+      moviesList.innerHTML='';
+      if(state.movies.length===0) moviesList.innerHTML='<div class="small">No hay películas añadidas.</div>';
+      state.movies.forEach((m, i)=>{
+        const el=document.createElement('div'); el.className='channel-item';
+        el.innerHTML = `<div><strong>${escapeHtml(m.title)}</strong><div class="small">${escapeHtml(m.url)}</div></div><div><button data-i="${i}" class="del-movie">Borrar</button></div>`;
+        moviesList.appendChild(el);
+      });
+      moviesList.querySelectorAll('.del-movie').forEach(b=>b.addEventListener('click',e=>{ state.movies.splice(+b.dataset.i,1); saveState(state); renderMovies(); }));
+    }
+    function renderSeries(){
+      seriesList.innerHTML='';
+      if(state.series.length===0) seriesList.innerHTML='<div class="small">No hay series añadidas.</div>';
+      state.series.forEach((s, i)=>{
+        const el=document.createElement('div'); el.className='channel-item';
+        el.innerHTML = `<div><strong>${escapeHtml(s.title)}</strong><div class="small">${escapeHtml(s.url)}</div></div><div><button data-i="${i}" class="del-serie">Borrar</button></div>`;
+        seriesList.appendChild(el);
+      });
+      seriesList.querySelectorAll('.del-serie').forEach(b=>b.addEventListener('click',e=>{ state.series.splice(+b.dataset.i,1); saveState(state); renderSeries(); }));
+    }
+
+    // --- Utility ---
+    function escapeHtml(str){ if(!str) return ''; return str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+    // --- Actions: add channel/movie/serie ---
+    document.getElementById('add-channel').addEventListener('click', ()=>{
+      const title = document.getElementById('channel-title').value.trim();
+      const url = document.getElementById('channel-url').value.trim();
+      if(!title||!url){ alert('Completa título y URL.'); return; }
+      state.channels[activeCountry][activeSub].push({title,url}); saveState(state); document.getElementById('channel-title').value=''; document.getElementById('channel-url').value=''; renderAll();
+    });
+
+    document.getElementById('add-movie').addEventListener('click', ()=>{
+      const t=document.getElementById('movie-title').value.trim(); const u=document.getElementById('movie-url').value.trim();
+      if(!t||!u){ alert('Completa título y URL.'); return; }
+      state.movies.push({title:t,url:u}); saveState(state); document.getElementById('movie-title').value=''; document.getElementById('movie-url').value=''; renderMovies();
+    });
+
+    document.getElementById('add-serie').addEventListener('click', ()=>{
+      const t=document.getElementById('serie-title').value.trim(); const u=document.getElementById('serie-url').value.trim();
+      if(!t||!u){ alert('Completa título y URL.'); return; }
+      state.series.push({title:t,url:u}); saveState(state); document.getElementById('serie-title').value=''; document.getElementById('serie-url').value=''; renderSeries();
+    });
+
+    // --- Subtab switching (Noticias / Deporte) ---
+    subtabButtons.forEach(b=> b.addEventListener('click', ()=>{
+      subtabButtons.forEach(x=>x.classList.remove('active')); b.classList.add('active'); activeSub = b.dataset.sub; renderAll();
+    }));
+
+    // --- Login system (cliente-side demo) ---
+    let currentUser = null;
+    const loginBtn = document.getElementById('login-btn');
+    const logoutBtn = document.getElementById('btn-logout');
+    const loginForm = document.getElementById('login-form');
+
+    function updateAuthUI(){
+      if(currentUser){ document.getElementById('current-user').textContent = currentUser.user; loginForm.classList.add('hidden'); document.getElementById('logged-as').classList.remove('hidden'); document.getElementById('btn-logout').classList.remove('hidden'); document.getElementById('btn-login').classList.add('hidden'); }
+      else{ document.getElementById('current-user').textContent=''; loginForm.classList.remove('hidden'); document.getElementById('logged-as').classList.add('hidden'); document.getElementById('btn-logout').classList.add('hidden'); document.getElementById('btn-login').classList.remove('hidden'); }
+    }
+
+    document.getElementById('login-btn').addEventListener('click', ()=>{
+      document.getElementById('login-form').classList.toggle('hidden');
+    });
+
+    document.getElementById('login-btn').addEventListener('dblclick', ()=>{ // doble click para mostrar cuentas generadas
+      alert('Para ver cuentas generadas usa el botón "Ver cuentas generadas" cuando estés logueado.');
+    });
+
+    document.getElementById('login-btn').addEventListener('click', ()=>{});
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    document.getElementById('login-btn');
+
+    // Simplified single-click login action (check credentials)
+    document.getElementById('login-btn').addEventListener('click', ()=>{
+      const user = document.getElementById('login-user').value.trim();
+      const pass = document.getElementById('login-pass').value;
+      if(!user||!pass) return; // require both
+      const found = state.users.find(u=>u.user===user && u.pass===pass);
+      if(found){ currentUser = found; updateAuthUI(); alert('Sesión iniciada: ' + user); }
+      else alert('Usuario o contraseña incorrectos.');
+    });
+
+    logoutBtn.addEventListener('click', ()=>{ currentUser=null; updateAuthUI(); });
+
+    // ver cuentas generadas (solo cuando haya sesión)
+    document.getElementById('manage-accounts').addEventListener('click', ()=>{
+      if(!currentUser){ alert('Debes iniciar sesión para ver cuentas.'); return; }
+      const list = state.users.map(u=>`${u.user} : ${u.pass} (${u.role})`).join('\n');
+      alert('Cuentas generadas:\n\n' + list);
+    });
+
+    // --- Export/Import ---
+    document.getElementById('export-btn').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='flujo_state.json'; a.click(); URL.revokeObjectURL(url);
+    });
+    document.getElementById('import-file').addEventListener('change', (e)=>{
+      const f = e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload = ()=>{ try{ state = JSON.parse(r.result); saveState(state); alert('Importado. Recarga si hace falta.'); renderAll(); }catch(err){ alert('JSON inválido.'); }}; r.readAsText(f);
+    });
+
+    // --- Render everything ---
+    function renderAll(){ renderCountryTabs(); renderChannels(); renderMovies(); renderSeries(); updateAuthUI(); }
+
+    renderAll();
+
+    // --- Expose a small helper to console for advanced users ---
+    window.flujo = {state, saveState, generatePassword};
+  </script>
+</body>
+</html>
